@@ -38,6 +38,8 @@ No build step is required.
 - **SPEAKING...**: The assistant is playing generated speech.
 - **Listen Again**: Replays the most recent generated response.
 
+If microphone capture fails, the app now shows inline guidance for common cases (permissions blocked, no speech detected, or no input device found).
+
 ## Roadmap
 
 - Add configurable assistant personalities and prompt presets.
@@ -50,4 +52,5 @@ No build step is required.
 
 - Requires internet access for Gemini requests.
 - Requires microphone permissions.
+- If mic detection fails, confirm OS/browser microphone permissions and active input device.
 - Audio autoplay policies may vary by browser/device.
