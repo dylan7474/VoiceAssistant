@@ -82,8 +82,36 @@
                 runAI(text);
             };
 
-            recognition.onerror = () => updateUI('ready');
+            recognition.onerror = (event) => {
+                console.error('Speech recognition error:', event.error);
+
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    showStatusMessage('Microphone access blocked. Please allow mic permissions and try again.');
+                } else if (event.error === 'no-speech') {
+                    showStatusMessage('No speech detected. Try again and speak clearly.');
+                } else if (event.error === 'audio-capture') {
+                    showStatusMessage('No microphone detected. Check your input device.');
+                } else {
+                    showStatusMessage('Speech recognition failed. Please try again.');
+                }
+
+                updateUI('ready');
+            };
             recognition.onend = () => { if(!isProcessing) updateUI('ready'); };
+        } else {
+            btn.disabled = true;
+            showStatusMessage('Speech recognition is not supported in this browser. Use Chrome or Edge.');
+        }
+
+        async function checkMicAccess() {
+            if (!navigator.mediaDevices?.getUserMedia) return;
+
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            stream.getTracks().forEach(track => track.stop());
+        }
+
+        function showStatusMessage(message) {
+            userText.innerText = message;
         }
 
         async function runAI(input) {
@@ -201,11 +229,23 @@
         function stopBars() { clearInterval(barInt); }
 
         btn.onclick = () => {
+            if (!recognition) {
+                showStatusMessage('Speech recognition unavailable in this browser.');
+                return;
+            }
+
             // Unmute/Prime audio
             player.play().catch(() => {});
             userText.innerText = "";
             aiText.innerText = "";
-            recognition.start();
+
+            checkMicAccess()
+                .then(() => recognition.start())
+                .catch((error) => {
+                    console.error('Microphone permission error:', error);
+                    showStatusMessage('Microphone permission denied. Please allow access and try again.');
+                    updateUI('ready');
+                });
         };
 
         replayBtn.onclick = () => player.play();
