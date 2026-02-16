@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voice AI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .pulse { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.05); opacity: 0.8; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .bar { width: 4px; height: 16px; background: #3b82f6; border-radius: 2px; transition: height 0.1s; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4 font-sans">
+
+    <div class="w-full max-w-sm bg-white rounded-[2.5rem] shadow-xl p-8 flex flex-col items-center gap-6 border border-gray-100">
+        <div class="text-center">
+            <h1 class="text-xl font-bold text-gray-800">Voice Assistant</h1>
+            <p id="status" class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">Ready</p>
+        </div>
+
+        <!-- Mic Circle -->
+        <div id="mic-container" class="w-32 h-32 bg-gray-100 rounded-full flex items-center justify-center transition-all duration-300">
+            <svg id="mic-icon" xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+            </svg>
+        </div>
+
+        <!-- Visualizer bars (hidden by default) -->
+        <div id="visualizer" class="flex items-center gap-1 h-8 opacity-0">
+            <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        </div>
+
+        <!-- Text Display -->
+        <div class="w-full min-h-[80px] text-center space-y-4">
+            <p id="user-text" class="text-sm text-gray-500 italic"></p>
+            <p id="ai-text" class="text-md font-medium text-gray-800"></p>
+        </div>
+
+        <!-- Button -->
+        <button id="btn" class="w-full py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-lg hover:bg-blue-700 active:scale-95 transition-all">
+            TAP TO SPEAK
+        </button>
+        
+        <button id="replay-btn" class="hidden text-[10px] font-bold text-blue-500 uppercase">Listen Again</button>
+    </div>
+
+    <script>
+        const apiKey = ""; 
+        const btn = document.getElementById('btn');
+        const replayBtn = document.getElementById('replay-btn');
+        const status = document.getElementById('status');
+        const micIcon = document.getElementById('mic-icon');
+        const micContainer = document.getElementById('mic-container');
+        const userText = document.getElementById('user-text');
+        const aiText = document.getElementById('ai-text');
+        const visualizer = document.getElementById('visualizer');
+
+        let recognition;
+        let isProcessing = false;
+        let currentAudioUrl = null;
+        const player = new Audio();
+
+        // 1. Setup Speech (Standard Pattern)
+        const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (Speech) {
+            recognition = new Speech();
+            recognition.lang = 'en-GB';
+            recognition.interimResults = false;
+
+            recognition.onstart = () => {
+                updateUI('listening');
+            };
+
+            recognition.onresult = (e) => {
+                const text = e.results[0][0].transcript;
+                userText.innerText = `"${text}"`;
+                runAI(text);
+            };
+
+            recognition.onerror = () => updateUI('ready');
+            recognition.onend = () => { if(!isProcessing) updateUI('ready'); };
+        }
+
+        async function runAI(input) {
+            isProcessing = true;
+            updateUI('thinking');
+            aiText.innerText = "";
+            
+            try {
+                // Get Text
+                const textRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        contents: [{parts: [{text: input}]}],
+                        systemInstruction: {parts: [{text: "You are a warm British person. Give a human, punchy, one-sentence response (max 10 words). Avoid lists."}]}
+                    })
+                });
+                const textData = await textRes.json();
+                const reply = textData.candidates[0].content.parts[0].text;
+                aiText.innerText = reply;
+
+                // Get Audio
+                const audioRes = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        contents: [{parts: [{text: reply}]}],
+                        generationConfig: {
+                            responseModalities: ["AUDIO"],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Algieba" } } }
+                        }
+                    })
+                });
+                const audioData = await audioRes.json();
+                const b64 = audioData.candidates[0].content.parts.find(p => p.inlineData).inlineData.data;
+
+                // Convert and Play
+                const wav = pcmToWav(base64ToUint8(b64), 24000);
+                if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+                currentAudioUrl = URL.createObjectURL(wav);
+                
+                updateUI('speaking');
+                player.src = currentAudioUrl;
+                player.onended = () => updateUI('ready');
+                await player.play();
+
+            } catch (err) {
+                console.error(err);
+                updateUI('ready');
+            } finally {
+                isProcessing = false;
+            }
+        }
+
+        function updateUI(state) {
+            status.innerText = state.toUpperCase();
+            micContainer.className = "w-32 h-32 rounded-full flex items-center justify-center transition-all duration-300 ";
+            micIcon.className = "h-12 w-12 ";
+            visualizer.classList.add('opacity-0');
+            replayBtn.classList.add('hidden');
+            stopBars();
+
+            if (state === 'listening') {
+                micContainer.classList.add('bg-red-500', 'pulse');
+                micIcon.classList.add('text-white');
+                btn.innerText = "LISTENING...";
+                btn.disabled = true;
+            } else if (state === 'thinking') {
+                micContainer.classList.add('bg-gray-100', 'pulse');
+                micIcon.classList.add('text-blue-500');
+                btn.innerText = "THINKING...";
+                btn.disabled = true;
+            } else if (state === 'speaking') {
+                micContainer.classList.add('bg-blue-600');
+                micIcon.classList.add('text-white');
+                visualizer.classList.remove('opacity-0');
+                btn.innerText = "SPEAKING...";
+                btn.disabled = true;
+                startBars();
+                replayBtn.classList.remove('hidden');
+            } else {
+                micContainer.classList.add('bg-gray-100');
+                micIcon.classList.add('text-gray-400');
+                btn.innerText = "TAP TO SPEAK";
+                btn.disabled = false;
+            }
+        }
+
+        function base64ToUint8(b) {
+            const s = atob(b);
+            const a = new Uint8Array(s.length);
+            for (let i=0; i<s.length; i++) a[i] = s.charCodeAt(i);
+            return a;
+        }
+
+        function pcmToWav(p, r) {
+            const b = new ArrayBuffer(44 + p.length);
+            const v = new DataView(b);
+            const s = (o, str) => { for(let i=0; i<str.length; i++) v.setUint8(o+i, str.charCodeAt(i)); };
+            s(0, 'RIFF'); v.setUint32(4, 36 + p.length, true); s(8, 'WAVE'); s(12, 'fmt ');
+            v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+            v.setUint32(24, r, true); v.setUint32(28, r*2, true); v.setUint16(32, 2, true);
+            v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, p.length, true);
+            new Uint8Array(b, 44).set(p);
+            return new Blob([b], {type: 'audio/wav'});
+        }
+
+        let barInt;
+        function startBars() {
+            const bars = document.querySelectorAll('.bar');
+            barInt = setInterval(() => {
+                bars.forEach(b => b.style.height = (4 + Math.random() * 24) + 'px');
+            }, 100);
+        }
+        function stopBars() { clearInterval(barInt); }
+
+        btn.onclick = () => {
+            // Unmute/Prime audio
+            player.play().catch(() => {});
+            userText.innerText = "";
+            aiText.innerText = "";
+            recognition.start();
+        };
+
+        replayBtn.onclick = () => player.play();
+    </script>
+</body>
+</html>
