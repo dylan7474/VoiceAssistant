@@ -1,55 +1,53 @@
-British Voice AI Assistant
+# British Voice AI Assistant
 
-A sleek, responsive web application that provides a seamless voice-to-voice interaction experience. This assistant transcribes your speech, processes it using the Gemini 2.5 Flash model, and responds with a natural British English voice.
+A lightweight, browser-based voice assistant demo that listens to your voice, sends your prompt to Gemini, and speaks back a short response in a British voice.
 
-🚀 Features
+The app is intentionally simple and self-contained: the full UI and logic live in a single `index.html` file, making it easy to run locally or host as a static page.
 
-Voice-to-Voice Interaction: Hands-free conversation flow.
+## What this application is
 
-British Personality: Custom-tuned system prompts for warm, punchy, and human-like British English responses.
+This project is a front-end voice-to-voice prototype built with:
 
-High-Quality TTS: Uses the Gemini TTS engine (Algieba voice) for natural speech synthesis.
+- **Web Speech API** for microphone input and speech recognition (`en-GB`)
+- **Gemini 2.5 Flash** for text response generation
+- **Gemini TTS** for spoken audio playback (Algieba voice)
+- **Tailwind CSS** for a clean, mobile-friendly interface
 
-Modern UI: Built with Tailwind CSS, featuring a minimalist aesthetic and live visualizer animations.
+## Build / Run Instructions
 
-Single File: Entirely self-contained in one HTML file for easy deployment.
+No build step is required.
 
-🛠️ Technologies
+1. Clone this repository.
+2. Open `index.html`.
+3. Set your Gemini API key in this line:
 
-Frontend: HTML5, Tailwind CSS, JavaScript.
+   ```js
+   const apiKey = "";
+   ```
 
-Speech Recognition: Web Speech API (webkitSpeechRecognition).
+4. Open `index.html` in Chrome or Edge.
+5. Allow microphone access when prompted.
 
-AI Model: Google Gemini 2.5 Flash.
+> Note: This app depends on browser speech APIs, so Chrome/Edge provide the most reliable experience.
 
-Speech Synthesis: Google Generative AI TTS API.
+## Basic Controls
 
-📋 Prerequisites
+- **TAP TO SPEAK**: Starts listening for your voice input.
+- **LISTENING...**: The app is capturing speech.
+- **THINKING...**: The app is waiting for Gemini text + audio responses.
+- **SPEAKING...**: The assistant is playing generated speech.
+- **Listen Again**: Replays the most recent generated response.
 
-To run this application, you will need a Google Gemini API Key.
+## Roadmap
 
-Get an API key from Google AI Studio.
+- Add configurable assistant personalities and prompt presets.
+- Add visible error states for missing API key and API/network failures.
+- Move API calls behind a small backend service to avoid exposing keys in client code.
+- Add conversation history and optional transcript export.
+- Add lightweight automated checks for core UI states.
 
-Open voice_ai_app.html.
+## Notes
 
-Locate the line const apiKey = ""; and insert your key.
-
-🏃 How to Run
-
-Clone this repository or download the voice_ai_app.html file.
-
-Open the file in a modern web browser (Chrome or Edge recommended for best Web Speech API support).
-
-Click "TAP TO SPEAK".
-
-Grant microphone permissions when prompted.
-
-Speak naturally, wait for the assistant to think, and listen to the response!
-
-⚠️ Important Notes
-
-Microphone Access: The application requires an active internet connection and microphone permissions.
-
-Browser Support: Currently works best in Google Chrome and Microsoft Edge. Safari and Firefox have limited support for the Web Speech API's continuous recognition features.
-
-Autoplay Policies: Browsers often block automatic audio playback. This app includes an "Audio Priming" feature to bypass these restrictions, but if audio fails to play, use the "Listen Again" button.
+- Requires internet access for Gemini requests.
+- Requires microphone permissions.
+- Audio autoplay policies may vary by browser/device.
